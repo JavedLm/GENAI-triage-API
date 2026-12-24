@@ -1,0 +1,98 @@
+[
+  {
+    "id": "eval_01",
+    "ticket_text": "Sudden spike of HTTP 401 Unauthorized errors across API endpoints right after auth service JWT signing key rotation.",
+    "expected_doc_id": "runbook_auth_jwt.md",
+    "expected_severity": "high"
+  },
+  {
+    "id": "eval_02",
+    "ticket_text": "API gateway rejecting valid user tokens because JWKS cache still holds an old key ID (kid).",
+    "expected_doc_id": "runbook_auth_jwt.md",
+    "expected_severity": "high"
+  },
+  {
+    "id": "eval_03",
+    "ticket_text": "Backend returning HTTP 503 with QueuePool limit of size overflow reached and PostgreSQL connection timeout expired.",
+    "expected_doc_id": "runbook_db_connection_pool.md",
+    "expected_severity": "critical"
+  },
+  {
+    "id": "eval_04",
+    "ticket_text": "PgBouncer workers blocked by leaked database sessions stuck in idle in transaction state.",
+    "expected_doc_id": "runbook_db_connection_pool.md",
+    "expected_severity": "critical"
+  },
+  {
+    "id": "eval_05",
+    "ticket_text": "Dashboard p95 read latency exceeded 3 seconds and read replicas show replication lag over 30 seconds.",
+    "expected_doc_id": "runbook_db_slow_queries.md",
+    "expected_severity": "medium"
+  },
+  {
+    "id": "eval_06",
+    "ticket_text": "Enterprise clients behind a corporate NAT gateway are hitting HTTP 429 Too Many Requests with Retry-After headers.",
+    "expected_doc_id": "runbook_api_rate_limits.md",
+    "expected_severity": "medium"
+  },
+  {
+    "id": "eval_07",
+    "ticket_text": "Mobile SDK tight retry loop without exponential backoff exhausted the API gateway token bucket.",
+    "expected_doc_id": "runbook_api_rate_limits.md",
+    "expected_severity": "medium"
+  },
+  {
+    "id": "eval_08",
+    "ticket_text": "Error rate jumped above 2 percent on the canary deployment group within 10 minutes of release while baseline stays healthy.",
+    "expected_doc_id": "runbook_deployment_rollback.md",
+    "expected_severity": "high"
+  },
+  {
+    "id": "eval_09",
+    "ticket_text": "Paid invoices still appear unpaid after checkout because billing payment webhook deliveries are timing out with 500 errors.",
+    "expected_doc_id": "runbook_billing_webhooks.md",
+    "expected_severity": "high"
+  },
+  {
+    "id": "eval_10",
+    "ticket_text": "Webhook signature verification failing after rotating BILLING_WEBHOOK_SECRET in the payment provider dashboard.",
+    "expected_doc_id": "runbook_billing_webhooks.md",
+    "expected_severity": "high"
+  },
+  {
+    "id": "eval_11",
+    "ticket_text": "Redis hit ratio dropped sharply with rising eviction counters and database CPU surging from a cache stampede.",
+    "expected_doc_id": "runbook_redis_cache_eviction.md",
+    "expected_severity": "high"
+  },
+  {
+    "id": "eval_12",
+    "ticket_text": "Kubernetes service pods are restarting in CrashLoopBackOff with termination reason OOMKilled Exit Code 137.",
+    "expected_doc_id": "runbook_k8s_oomkill.md",
+    "expected_severity": "critical"
+  },
+  {
+    "id": "eval_13",
+    "ticket_text": "Browsers and API clients fail HTTPS connections with ERR_CERT_DATE_INVALID and expired TLS certificate errors.",
+    "expected_doc_id": "runbook_tls_cert_expiry.md",
+    "expected_severity": "critical"
+  },
+  {
+    "id": "eval_14",
+    "ticket_text": "Users are not receiving password reset emails and mail provider reports rising SPF and DKIM bounces.",
+    "expected_doc_id": "runbook_email_delivery.md",
+    "expected_severity": "medium"
+  },
+  {
+    "id": "eval_15",
+    "ticket_text": "Newly published records do not appear in site search results for over 15 minutes because the indexing consumer stalled.",
+    "expected_doc_id": "runbook_search_index_lag.md",
+    "expected_severity": "low"
+  },
+  {
+    "id": "eval_16",
+    "ticket_text": "Browser file uploads fail with HTTP 403 SignatureDoesNotMatch and missing Access-Control-Allow-Origin CORS errors.",
+    "expected_doc_id": "runbook_s3_upload_failures.md",
+    "expected_severity": "medium"
+  }
+]
