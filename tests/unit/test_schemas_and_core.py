@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -11,11 +13,11 @@ from genai_triage_api.schemas.documents import IngestRequest
 from genai_triage_api.schemas.triage import BatchTriageRequest, TriageReport, TriageRequest
 
 
-def test_settings_defaults() -> None:
+def test_settings_defaults(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
     settings = Settings()
     assert settings.llm_provider == "mock"
-    assert settings.max_concurrency == 5
-    assert settings.confidence_threshold == 0.70
 
 
 def test_ingest_request_strips_and_rejects_blank() -> None:

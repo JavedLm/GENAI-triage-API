@@ -1,5 +1,7 @@
 # genai-triage-api
 
+![CI](https://github.com/JavedLm/GENAI-triage-API/actions/workflows/ci.yml/badge.svg)
+
 An asynchronous, production-structured **GenAI Knowledge & Incident Triage API** built with modern Python (`uv`, `FastAPI`, `Pydantic v2`, `asyncio`, `scikit-learn`, `openai`, `ruff`, and `ty`).
 
 The service ingests internal Markdown/text engineering runbooks, accepts single or batched support/incident tickets, retrieves the most relevant historical context, and returns a strictly validated JSON triage report containing severity, root-cause hypothesis, grounded source citations, recommended remediation steps, and a deterministic `needs_human_review` flag.
@@ -111,16 +113,17 @@ Run the retrieval and triage benchmark across the 16 labeled incident cases in `
 uv run python eval/run_eval.py
 ```
 
-### Baseline Metrics (`MockLLMProvider` + `InMemoryTFIDFStore`, 16 labeled cases)
+### Evaluation Benchmarks (16 Labeled Incident Cases)
 
-| Metric | Result |
-|---|---|
-| Top-3 Retrieval Hit Rate | 100.0% |
-| Schema Validation Pass Rate | 100.0% |
-| Severity Classification Accuracy | 100.0% |
-| Median Latency | `0.80 ms` |
-| p95 Latency | `0.94 ms` |
+| Metric | `MockLLMProvider` (Offline) | Groq `openai/gpt-oss-20b` (v1: `json_object`) | Groq `openai/gpt-oss-20b` (v2: strict `json_schema` + rubric) |
+|---|---|---|---|
+| Top-3 Retrieval Hit Rate | `100.0%` | `100.0%` | `100.0%` |
+| Schema Validation Pass Rate | `100.0%` | `87.5%` | `100.0%` |
+| Severity Classification Accuracy | `100.0%` | `37.5%` | `75.0%` |
+| Median Latency | `0.80 ms` | `749.97 ms` | `720.87 ms` |
+| p95 Latency | `0.94 ms` | `980.44 ms` | `970.27 ms` |
 
+**Key Takeaway:** Switching `OpenAIProvider` from generic `json_object` mode to strict `json_schema` constrained decoding eliminated dropped required fields (`87.5% -> 100.0%`), and adding an explicit severity rubric doubled live classification accuracy (`37.5% -> 75.0%`).
 ---
 
 ## Engineering Decisions

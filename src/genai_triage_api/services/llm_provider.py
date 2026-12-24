@@ -1,5 +1,4 @@
 import asyncio
-import json
 import logging
 import re
 from typing import Any, Protocol
@@ -128,6 +127,37 @@ class MockLLMProvider:
         return steps
 
 
+_LLM_DECISION_JSON_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "severity": {
+            "type": "string",
+            "enum": ["critical", "high", "medium", "low"],
+        },
+        "category": {"type": "string"},
+        "root_cause_hypothesis": {"type": "string"},
+        "recommended_actions": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+        "cited_chunk_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+        "confidence": {"type": "number"},
+    },
+    "required": [
+        "severity",
+        "category",
+        "root_cause_hypothesis",
+        "recommended_actions",
+        "cited_chunk_ids",
+        "confidence",
+    ],
+    "additionalProperties": False,
+}
+
+
 class OpenAIProvider:
     """Async OpenAI-compatible LLMProvider with retries, timeouts, and strict validation."""
 
@@ -164,7 +194,14 @@ class OpenAIProvider:
                     self._client.chat.completions.create(
                         model=self._model,
                         temperature=0.0,
-                        response_format={"type": "json_object"},
+                        response_format={
+                            "type": "json_schema",
+                            "json_schema": {
+                                "name": "llm_decision",
+                                "strict": True,
+                                "schema": _LLM_DECISION_JSON_SCHEMA,
+                            },
+                        },
                         messages=messages,
                     ),
                     timeout=self._timeout_seconds,
@@ -209,7 +246,6 @@ class OpenAIProvider:
         ticket_text: str,
         retrieved_chunks: list[RetrievedChunk],
     ) -> list[dict[str, str]]:
-        schema_json = json.dumps(LLMDecision.model_json_schema(), indent=2)
         if retrieved_chunks:
             context_blocks = [
                 (
@@ -225,11 +261,22 @@ class OpenAIProvider:
 
         system_prompt = (
             "You are an incident triage assistant. Analyze the support ticket using ONLY the "
-            "provided runbook context chunks. Cite only chunk_id values that appear verbatim in "
-            "the context. If the context does not clearly match the ticket, return a low "
+            "provided runbook context chunks. Cite only chunk_id values that appear verbatim "
+            "in the context. If the context does not clearly match the ticket, return a "
             "confidence score below 0.50 and an empty cited_chunk_ids list.\n\n"
-            "Respond with a single valid JSON object strictly matching this JSON Schema:\n"
-            f"{schema_json}"
+            "Classify severity using this rubric:\n"
+            "- critical: Widespread outage or hard infrastructure/security failure "
+            "(database connection pool exhaustion, Kubernetes OOMKilled/CrashLoopBackOff, "
+            "expired TLS certificates breaking HTTPS).\n"
+            "- high: Major customer-facing degradation in core flows (auth/JWT 401 failures, "
+            "bad canary releases needing rollback, payment/billing webhook failures, "
+            "severe cache evictions or stampedes).\n"
+            "- medium: Partial degradation or scoped failures while the platform remains up "
+            "(slow queries/replication lag, HTTP 429 rate limits, email delivery bounces, "
+            "file upload/CORS errors).\n"
+            "- low: Non-blocking background delay with minimal immediate user impact "
+            "(search indexing lag or delayed data freshness).\n\n"
+            "Return confidence as a number between 0.0 and 1.0."
         )
         user_prompt = f"Ticket:\n{ticket_text}\n\nRetrieved Runbook Context:\n{context_text}"
         return [

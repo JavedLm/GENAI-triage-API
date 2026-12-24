@@ -7,6 +7,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from genai_triage_api.api.deps import build_llm_provider
 from genai_triage_api.core.config import Settings
+from genai_triage_api.core.exceptions import LLMUpstreamError, RateLimitExceededError
 from genai_triage_api.repositories.vector_store import InMemoryTFIDFStore
 from genai_triage_api.schemas.triage import Severity, TriageReport, TriageRequest
 from genai_triage_api.services.chunker import MarkdownChunker, load_markdown_directory
@@ -38,6 +39,7 @@ async def run_evaluation(
     cases_path: Path = Path("data/eval_cases.json"),
     kb_dir: Path = Path("data/knowledge_base"),
     top_k: int = 3,
+    delay_seconds: float | None = None,
 ) -> None:
     """Run retrieval and triage accuracy benchmarks and print a summary table."""
     settings = Settings()
@@ -64,13 +66,26 @@ async def run_evaluation(
     severity_hits = 0
     latencies_ms: list[float] = []
 
-    for case in cases:
+    pace_delay = (
+        delay_seconds
+        if delay_seconds is not None
+        else (8.0 if settings.llm_provider != "mock" else 0.0)
+    )
+    provider_label = (
+        f"{settings.llm_provider} ({settings.openai_model})"
+        if settings.llm_provider != "mock"
+        else "mock"
+    )
+
+    for idx, case in enumerate(cases, start=1):
         retrieved = store.search(case.ticket_text, top_k=top_k)
         retrieved_docs = {item.chunk.document_id for item in retrieved}
-        if case.expected_doc_id in retrieved_docs:
+        retrieval_ok = case.expected_doc_id in retrieved_docs
+        if retrieval_ok:
             retrieval_hits += 1
 
         start = time.perf_counter()
+        status_note = "failed"
         try:
             report = await service.triage_ticket(
                 TriageRequest(ticket_id=case.id, ticket_text=case.ticket_text, top_k=top_k),
@@ -78,12 +93,23 @@ async def run_evaluation(
             )
             TriageReport.model_validate(report.model_dump())
             schema_passes += 1
-            if report.severity == case.expected_severity:
+            sev_match = report.severity == case.expected_severity
+            if sev_match:
                 severity_hits += 1
-        except ValidationError:
-            pass
+            status_note = (
+                f"sev={report.severity} (expected={case.expected_severity}) "
+                f"conf={report.confidence:.2f} review={report.needs_human_review}"
+            )
+        except (ValidationError, LLMUpstreamError, RateLimitExceededError) as exc:
+            status_note = f"ERROR: {exc}"
         finally:
-            latencies_ms.append((time.perf_counter() - start) * 1000.0)
+            elapsed_ms = (time.perf_counter() - start) * 1000.0
+            latencies_ms.append(elapsed_ms)
+
+        print(f"[{idx:02d}/{total:02d}] {case.id} | {elapsed_ms:7.1f} ms | {status_note}")
+
+        if pace_delay > 0 and idx < total:
+            await asyncio.sleep(pace_delay)
 
     retrieval_rate = (retrieval_hits / total) * 100.0 if total else 0.0
     schema_rate = (schema_passes / total) * 100.0 if total else 0.0
@@ -91,16 +117,16 @@ async def run_evaluation(
     median_ms = statistics.median(latencies_ms) if latencies_ms else 0.0
     p95_ms = _percentile(latencies_ms, 95.0)
 
-    print(f"\nGenAI Triage API Evaluation ({total} cases | provider={settings.llm_provider})")
-    print("-" * 62)
-    print(f"{'Metric':<36} | {'Result':>21}")
-    print("-" * 62)
-    print(f"{f'Top-{top_k} Retrieval Hit Rate':<36} | {retrieval_rate:>19.1f}%")
-    print(f"{'Schema Validation Pass Rate':<36} | {schema_rate:>19.1f}%")
-    print(f"{'Severity Classification Accuracy':<36} | {severity_rate:>19.1f}%")
-    print(f"{'Median Latency':<36} | {median_ms:>18.2f} ms")
-    print(f"{'p95 Latency':<36} | {p95_ms:>18.2f} ms")
-    print("-" * 62)
+    print(f"\nGenAI Triage API Evaluation ({total} cases | provider={provider_label})")
+    print("-" * 68)
+    print(f"{'Metric':<36} | {'Result':>27}")
+    print("-" * 68)
+    print(f"{f'Top-{top_k} Retrieval Hit Rate':<36} | {retrieval_rate:>25.1f}%")
+    print(f"{'Schema Validation Pass Rate':<36} | {schema_rate:>25.1f}%")
+    print(f"{'Severity Classification Accuracy':<36} | {severity_rate:>25.1f}%")
+    print(f"{'Median Latency':<36} | {median_ms:>24.2f} ms")
+    print(f"{'p95 Latency':<36} | {p95_ms:>24.2f} ms")
+    print("-" * 68)
 
 
 if __name__ == "__main__":
